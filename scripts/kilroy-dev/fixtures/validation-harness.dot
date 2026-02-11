@@ -20,7 +20,7 @@ digraph ValidationHarness {
   run_tests [
     shape=parallelogram,
     auto_status=true,
-    timeout="10m",
+    timeout="600s",
     tool_command="bash -c 'set -eo pipefail; if [ -z \"$KILROY_WORKTREE_DIR\" ]; then echo \"ERROR: KILROY_WORKTREE_DIR not set\" >&2; exit 1; fi; cd \"$KILROY_WORKTREE_DIR\"; ENV_FILE=.kilroy/env.json; if [ ! -f \"$ENV_FILE\" ]; then echo \"ERROR: .kilroy/env.json not found\" >&2; exit 1; fi; BUILD_CMD=$(jq -r \".build_command // empty\" \"$ENV_FILE\"); TEST_CMD=$(jq -r \".test_command\" \"$ENV_FILE\"); if [ -n \"$BUILD_CMD\" ] && [ \"$BUILD_CMD\" != \"null\" ]; then echo \"=== Build ===\"; eval \"$BUILD_CMD\"; fi; echo \"=== Tests ===\"; mkdir -p .kilroy; eval \"$TEST_CMD\" 2>&1 | tee .kilroy/test-output.txt; exit ${PIPESTATUS[0]}'"
   ]
 

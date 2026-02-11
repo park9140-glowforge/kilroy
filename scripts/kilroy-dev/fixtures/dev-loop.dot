@@ -24,6 +24,7 @@ digraph DevLoop {
 
   plan [
     shape=box,
+    auto_status=true,
     max_agent_turns=25,
     max_retries=3,
     prompt="You are the PLANNER (Opus). Produce a technical implementation plan for the development goal.\n\nGoal: Read from .kilroy/goal-analysis.md and the pipeline context.\n\nIf this is a RETRY iteration (check context for failure_class, failure_reason, failing_tests, suggested_fix, iteration), produce a TARGETED FIX PLAN:\n- Do NOT regenerate the entire plan\n- Address ONLY the specific failures listed in the context\n- Preserve working code from prior iterations\n- Reference the previous plan in .kilroy/plan.md and explain what changes\n\nIf this is the FIRST iteration, produce a full plan covering:\n- What files to create or modify\n- What functions/types/interfaces to implement\n- What tests to write\n- What edge cases to handle\n- What build/config changes are needed\n\nWrite the plan to .kilroy/plan.md.\n\nWrite status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"plan_summary\": \"<brief plan summary>\",\n    \"iteration\": <iteration number, 1 for first run>\n  }\n}"
@@ -31,6 +32,7 @@ digraph DevLoop {
 
   breakdown [
     shape=box,
+    auto_status=true,
     max_agent_turns=30,
     prompt="You are the ARCHITECT (Opus). Read .kilroy/plan.md and break it into an extremely detailed contract.\n\nThe contract MUST be detailed enough that TWO SEPARATE AGENTS — one writing implementation, one writing tests — can work in COMPLETE ISOLATION and produce compatible code.\n\nWrite .kilroy/contract.md with these exact sections:\n\n## File Manifest\nExact file paths for implementation files AND test files. Every file listed.\n\n## Interface Contracts\nEvery exported function, method, type, struct, interface with FULL signatures:\n- Parameter names and types\n- Return types\n- Error cases and error types\nWrite these as stub declarations in the target language.\n\n## Behavior Specification\nFor EACH function in the interface contracts:\n- Input -> output mappings for normal cases\n- Edge cases and their expected behavior\n- Error conditions and expected error returns\n- Any side effects (file I/O, network, state changes)\n\n## Shared Types and Constants\nAny shared data structures, enums, constants written out VERBATIM so both agents use identical definitions.\n\n## Test Matrix\nFor EACH function, list specific test cases:\n- Test name\n- Input values\n- Expected output/behavior\n- Test category (unit, integration, edge case)\n\nThe implementer will implement ONLY the code files.\nThe test writer will implement ONLY the test files.\nNeither agent sees the other's work until after both complete.\n\nWrite status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"task_count\": <number of implementation tasks>,\n    \"test_count\": <number of test cases in the matrix>\n  }\n}"
   ]
@@ -73,12 +75,13 @@ digraph DevLoop {
 
   validate [
     shape=parallelogram,
-    timeout="15m",
+    timeout="900s",
     tool_command="bash -c '/workspace/project/scripts/kilroy-dev/run-validation.sh'"
   ]
 
   check [
     shape=box,
+    auto_status=true,
     max_agent_turns=15,
     prompt="You are the QUALITY GATE (Opus). Analyze the validation results and decide whether to ship or retry.\n\nRead:\n- .kilroy/test-output.txt (raw test output)\n- .kilroy/coverage-report.md (coverage analysis from validation harness)\n- .kilroy/contract.md (what was supposed to be built)\n- .kilroy/plan.md (what was planned)\n- Pipeline context for validation status, tests_passed, coverage_adequate, failing_tests, uncovered_functions\n\nDecide:\n\n1. SUCCESS — All tests pass AND coverage is adequate. Write status:\n   {\"status\": \"success\", \"context_updates\": {\"verdict\": \"ship\"}}\n\n2. RETRY — Fixable failures exist and we haven't hit max retries. Write status:\n   {\n     \"status\": \"retry\",\n     \"failure_reason\": \"<what failed>\",\n     \"context_updates\": {\n       \"failure_class\": \"test_failure or coverage_gap or interface_mismatch or build_error\",\n       \"failure_reason\": \"<detailed description>\",\n       \"failing_tests\": [\"<list of failing test names>\"],\n       \"uncovered_functions\": [\"<list of untested functions>\"],\n       \"suggested_fix\": \"<what the next plan iteration should address>\",\n       \"iteration\": <current iteration + 1>\n     }\n   }\n\n3. FAIL — Unfixable or too many retries. Write status:\n   {\"status\": \"fail\", \"failure_reason\": \"<summary of all failures across iterations>\"}\n\nWrite status to $KILROY_STAGE_STATUS_PATH.\n\nBe rigorous: a test suite that passes but only tests happy paths should be flagged as coverage_gap.\nBe practical: minor style issues are not worth a retry."
   ]
@@ -87,7 +90,7 @@ digraph DevLoop {
 
   finalize [
     shape=parallelogram,
-    timeout="2m",
+    timeout="120s",
     tool_command="bash -c '/workspace/project/scripts/kilroy-dev/finalize-run.sh'"
   ]
 
