@@ -17,6 +17,8 @@ docker compose run --rm sample
 
 **Prerequisites:** Docker Desktop running. Claude Code logged in on your machine (`claude auth login` if not).
 
+Optional (Cursor provider): if you plan to run `llm_provider=cursor` stages inside Docker, set `CURSOR_API_KEY` (see `.env.example`).
+
 Full onboarding: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md). Step-by-step walkthrough: [docs/SETUP-WALKTHROUGH.md](docs/SETUP-WALKTHROUGH.md).
 
 ## Day-to-day
@@ -27,6 +29,15 @@ Full onboarding: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md). Step-by-ste
 | `docker compose --profile dev run --rm dev` | Interactive dev shell |
 | `./scripts/kilroy-dev/view-latest-run.sh` | View latest run results |
 | `./scripts/kilroy-dev/validate-run.sh` | Health check (Docker, image, kilroy, claude) |
+| `./dev "goal"` | Run dev-loop pipeline |
+
+## Making changes
+
+```bash
+./dev "Describe your goal"
+```
+
+The dev-loop pipeline plans, implements, tests, and validates your change automatically. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Repo layout
 

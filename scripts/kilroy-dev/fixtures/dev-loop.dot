@@ -1,0 +1,116 @@
+digraph DevLoop {
+  graph [
+    goal="__GOAL__",
+    rankdir=TB,
+    model_stylesheet="
+      * { llm_provider: anthropic; llm_model: claude-sonnet-4-5-20250929; }
+      #plan { llm_model: claude-opus-4-6; }
+      #breakdown { llm_model: claude-opus-4-6; }
+      #check { llm_model: claude-opus-4-6; }
+    "
+  ]
+
+  start [shape=Mdiamond]
+  exit  [shape=Msquare]
+
+  // --- Phase 1: Goal & Planning ---
+
+  set_goal [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=15,
+    prompt="You are the GOAL ANALYST. Your job is to understand the development goal and the current project state.\n\nThe goal is: $goal\n\nScan the worktree to understand:\n1. What language/framework is this project? (Go, Python, Node, etc.)\n2. What test framework is used? (go test, pytest, vitest, etc.)\n3. What are the existing code conventions? (file organization, naming, patterns)\n4. What existing code is relevant to the goal?\n\nWrite your analysis to .kilroy/goal-analysis.md with sections:\n- Goal (restate clearly)\n- Stack (language, framework, test runner)\n- Conventions (patterns found in existing code)\n- Relevant Files (existing files that relate to the goal)\n- Scope Assessment (what needs to change)\n\nWrite status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"goal\": \"<the development goal>\",\n    \"stack\": \"<detected stack>\",\n    \"test_framework\": \"<detected test framework>\",\n    \"conventions\": \"<brief conventions summary>\"\n  }\n}"
+  ]
+
+  plan [
+    shape=box,
+    max_agent_turns=25,
+    max_retries=3,
+    prompt="You are the PLANNER (Opus). Produce a technical implementation plan for the development goal.\n\nGoal: Read from .kilroy/goal-analysis.md and the pipeline context.\n\nIf this is a RETRY iteration (check context for failure_class, failure_reason, failing_tests, suggested_fix, iteration), produce a TARGETED FIX PLAN:\n- Do NOT regenerate the entire plan\n- Address ONLY the specific failures listed in the context\n- Preserve working code from prior iterations\n- Reference the previous plan in .kilroy/plan.md and explain what changes\n\nIf this is the FIRST iteration, produce a full plan covering:\n- What files to create or modify\n- What functions/types/interfaces to implement\n- What tests to write\n- What edge cases to handle\n- What build/config changes are needed\n\nWrite the plan to .kilroy/plan.md.\n\nWrite status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"plan_summary\": \"<brief plan summary>\",\n    \"iteration\": <iteration number, 1 for first run>\n  }\n}"
+  ]
+
+  breakdown [
+    shape=box,
+    max_agent_turns=30,
+    prompt="You are the ARCHITECT (Opus). Read .kilroy/plan.md and break it into an extremely detailed contract.\n\nThe contract MUST be detailed enough that TWO SEPARATE AGENTS — one writing implementation, one writing tests — can work in COMPLETE ISOLATION and produce compatible code.\n\nWrite .kilroy/contract.md with these exact sections:\n\n## File Manifest\nExact file paths for implementation files AND test files. Every file listed.\n\n## Interface Contracts\nEvery exported function, method, type, struct, interface with FULL signatures:\n- Parameter names and types\n- Return types\n- Error cases and error types\nWrite these as stub declarations in the target language.\n\n## Behavior Specification\nFor EACH function in the interface contracts:\n- Input -> output mappings for normal cases\n- Edge cases and their expected behavior\n- Error conditions and expected error returns\n- Any side effects (file I/O, network, state changes)\n\n## Shared Types and Constants\nAny shared data structures, enums, constants written out VERBATIM so both agents use identical definitions.\n\n## Test Matrix\nFor EACH function, list specific test cases:\n- Test name\n- Input values\n- Expected output/behavior\n- Test category (unit, integration, edge case)\n\nThe implementer will implement ONLY the code files.\nThe test writer will implement ONLY the test files.\nNeither agent sees the other's work until after both complete.\n\nWrite status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"task_count\": <number of implementation tasks>,\n    \"test_count\": <number of test cases in the matrix>\n  }\n}"
+  ]
+
+  // --- Phase 2: Parallel Implementation ---
+
+  fanout [
+    shape=component,
+    label="Fan Out: Implement + Test",
+    max_parallel=2
+  ]
+
+  implement [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=50,
+    prompt="You are the IMPLEMENTER. You have ONE job: write implementation code.\n\nRules:\n- Read .kilroy/contract.md for your instructions\n- Write ONLY the implementation files listed in the File Manifest\n- Do NOT write ANY test files — a separate agent is writing tests from the same contract\n- Do NOT create test directories or test utilities\n- Follow the Interface Contracts EXACTLY — same function names, parameter types, return types\n- Implement the Behavior Specification completely — all normal cases, edge cases, error handling\n- Use the Shared Types and Constants VERBATIM — do not rename or restructure them\n\nIf you need to create supporting/internal functions not in the contract, that is fine, but exported interfaces MUST match exactly.\n\nAfter writing all files, verify each file compiles/parses without errors (run the appropriate check: go vet, python -m py_compile, tsc --noEmit, etc.).\n\nDo NOT run tests. Do NOT write tests. Another agent has that responsibility."
+  ]
+
+  write_tests [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=50,
+    prompt="You are the TEST WRITER. You have ONE job: write test files.\n\nRules:\n- Read .kilroy/contract.md for your instructions\n- Write ONLY the test files listed in the File Manifest\n- Do NOT write ANY implementation code — a separate agent is writing implementation from the same contract\n- Do NOT create or modify source files, only test files\n- Write tests based SOLELY on the Behavior Specification and Test Matrix\n- Use the Interface Contracts to know function signatures — import and call them as specified\n- Use the Shared Types and Constants VERBATIM\n\nFor each entry in the Test Matrix, write a test that:\n- Has the exact test name specified\n- Uses the exact input values specified\n- Asserts the exact expected output/behavior specified\n- Is categorized correctly (unit, integration, edge case)\n\nAlso write:\n- Setup/teardown helpers if the test framework supports them\n- Table-driven tests where appropriate for the language\n- Clear test descriptions/names that explain what is being tested\n\nDo NOT run tests. Do NOT write implementation code. Another agent has that responsibility."
+  ]
+
+  fanin [
+    shape=tripleoctagon,
+    label="Fan In: Merge Implementation + Tests"
+  ]
+
+  // --- Phase 3: Merge & Validate ---
+
+  merge_branches [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=10,
+    prompt="You are the MERGE AGENT. The parallel fan-in has completed. One branch wrote implementation code, the other wrote test code. They ran in separate worktrees and only ONE branch's code is currently in the worktree.\n\nYour job: merge the OTHER branch's changes into the current worktree so we have BOTH implementation AND test code.\n\nSteps:\n1. Check the pipeline context for parallel.fan_in.losers — this contains the other branch's head_sha and worktree_dir\n2. Run: git merge --no-edit <losing_branch_head_sha>\n3. If there are merge conflicts (there shouldn't be since the branches touch different files), resolve them by keeping BOTH sides\n4. Verify that both implementation files AND test files exist in the worktree\n5. List what files came from each branch\n\nIf the merge succeeds, do nothing else — the validate step will run tests.\nIf the merge fails, describe the conflict in detail."
+  ]
+
+  validate [
+    shape=parallelogram,
+    timeout="15m",
+    tool_command="bash -c '/workspace/project/scripts/kilroy-dev/run-validation.sh'"
+  ]
+
+  check [
+    shape=box,
+    max_agent_turns=15,
+    prompt="You are the QUALITY GATE (Opus). Analyze the validation results and decide whether to ship or retry.\n\nRead:\n- .kilroy/test-output.txt (raw test output)\n- .kilroy/coverage-report.md (coverage analysis from validation harness)\n- .kilroy/contract.md (what was supposed to be built)\n- .kilroy/plan.md (what was planned)\n- Pipeline context for validation status, tests_passed, coverage_adequate, failing_tests, uncovered_functions\n\nDecide:\n\n1. SUCCESS — All tests pass AND coverage is adequate. Write status:\n   {\"status\": \"success\", \"context_updates\": {\"verdict\": \"ship\"}}\n\n2. RETRY — Fixable failures exist and we haven't hit max retries. Write status:\n   {\n     \"status\": \"retry\",\n     \"failure_reason\": \"<what failed>\",\n     \"context_updates\": {\n       \"failure_class\": \"test_failure or coverage_gap or interface_mismatch or build_error\",\n       \"failure_reason\": \"<detailed description>\",\n       \"failing_tests\": [\"<list of failing test names>\"],\n       \"uncovered_functions\": [\"<list of untested functions>\"],\n       \"suggested_fix\": \"<what the next plan iteration should address>\",\n       \"iteration\": <current iteration + 1>\n     }\n   }\n\n3. FAIL — Unfixable or too many retries. Write status:\n   {\"status\": \"fail\", \"failure_reason\": \"<summary of all failures across iterations>\"}\n\nWrite status to $KILROY_STAGE_STATUS_PATH.\n\nBe rigorous: a test suite that passes but only tests happy paths should be flagged as coverage_gap.\nBe practical: minor style issues are not worth a retry."
+  ]
+
+  // --- Phase 4: Land ---
+
+  finalize [
+    shape=parallelogram,
+    timeout="2m",
+    tool_command="bash -c '/workspace/project/scripts/kilroy-dev/finalize-run.sh'"
+  ]
+
+  // --- Edges ---
+
+  start -> set_goal
+  set_goal -> plan
+  plan -> breakdown
+  breakdown -> fanout
+
+  fanout -> implement
+  fanout -> write_tests
+
+  implement -> fanin
+  write_tests -> fanin
+
+  fanin -> merge_branches
+  merge_branches -> validate
+  validate -> check
+
+  check -> finalize  [condition="outcome=success"]
+  check -> plan      [condition="outcome=retry", loop_restart=true]
+  check -> exit      [condition="outcome=fail"]
+
+  finalize -> exit
+}

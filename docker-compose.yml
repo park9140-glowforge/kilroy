@@ -48,15 +48,21 @@ services:
     volumes:
       - .:/workspace/project:rw
       - kilroy-dev-claude-state:/home/node/.claude-state:rw
+      - kilroy-dev-cursor-state:/home/node/.cursor:rw
       - kilroy-runs:/home/node/.local/state/kilroy:rw
       # Host auth staged read-only; entrypoint copies sanitized (auth + basic config) into container home.
       # On macOS, run ./scripts/kilroy-dev/extract-claude-credentials.sh first to export Keychain tokens
       # to ~/.claude/.credentials.json (the Keychain is not accessible from inside Docker).
       - ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}:/tmp/host-claude-input:ro
       - ${CLAUDE_JSON_PATH:-${HOME}/.claude.json}:/tmp/host-claude-input.json:ro
+      # Host Cursor config staged read-only; entrypoint copies minimal CLI config into /home/node/.cursor.
+      - ${CURSOR_CONFIG_DIR:-${HOME}/.cursor}:/tmp/host-cursor-input:ro
+      # Docker-in-Docker: host Docker socket for running child pipelines and tests
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
+      - CURSOR_API_KEY=${CURSOR_API_KEY:-}
     working_dir: /workspace/project
     stdin_open: true
     tty: true
@@ -73,19 +79,50 @@ services:
     volumes:
       - .:/workspace/project:rw
       - kilroy-dev-claude-state:/home/node/.claude-state:rw
+      - kilroy-dev-cursor-state:/home/node/.cursor:rw
       - kilroy-runs:/home/node/.local/state/kilroy:rw
       # Host auth staged read-only; on macOS run extract-claude-credentials.sh first
       - ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}:/tmp/host-claude-input:ro
       - ${CLAUDE_JSON_PATH:-${HOME}/.claude.json}:/tmp/host-claude-input.json:ro
+      - ${CURSOR_CONFIG_DIR:-${HOME}/.cursor}:/tmp/host-cursor-input:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
+      - CURSOR_API_KEY=${CURSOR_API_KEY:-}
     working_dir: /workspace/project
     command: ["-c", "/workspace/project/scripts/kilroy-dev/run-sample.sh scripts/kilroy-dev/fixtures/sample-pipeline.dot run-compose.yaml"]
     profiles:
       - run
 
+  dev-loop:
+    build:
+      context: .
+      dockerfile: scripts/kilroy-dev/Dockerfile
+    image: kilroy-dev:latest
+    depends_on:
+      cxdb:
+        condition: service_healthy
+    volumes:
+      - .:/workspace/project:rw
+      - kilroy-dev-claude-state:/home/node/.claude-state:rw
+      - kilroy-dev-cursor-state:/home/node/.cursor:rw
+      - kilroy-runs:/home/node/.local/state/kilroy:rw
+      - ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}:/tmp/host-claude-input:ro
+      - ${CLAUDE_JSON_PATH:-${HOME}/.claude.json}:/tmp/host-claude-input.json:ro
+      - ${CURSOR_CONFIG_DIR:-${HOME}/.cursor}:/tmp/host-cursor-input:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
+      - CURSOR_API_KEY=${CURSOR_API_KEY:-}
+    working_dir: /workspace/project
+    command: ["-c", "/workspace/project/scripts/kilroy-dev/run-dev-loop.sh .kilroy/current-run.dot run-compose.yaml"]
+    profiles:
+      - dev-loop
+
 volumes:
   cxdb-data:
   kilroy-dev-claude-state:
+  kilroy-dev-cursor-state:
   kilroy-runs:

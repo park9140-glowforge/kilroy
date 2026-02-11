@@ -2,3 +2,6 @@
 .env
 .env.local
 *.env.local
+
+# Dev-loop runtime artifacts (generated per run)
+.kilroy/

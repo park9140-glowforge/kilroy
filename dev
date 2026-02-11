@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run the dev-loop pipeline with a goal. Usage: ./dev "Add feature X"
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$SCRIPT_DIR"
+
+if [ -z "$1" ]; then
+  echo "Usage: ./dev \"Your development goal here\""
+  echo ""
+  echo "Examples:"
+  echo "  ./dev \"Add a healthcheck endpoint that returns the git SHA\""
+  echo "  ./dev \"Fix the race condition in the message processor\""
+  echo "  ./dev \"Add input validation to the API handlers\""
+  exit 1
+fi
+
+GOAL="$1"
+
+# Escape special characters for DOT file embedding
+ESCAPED_GOAL=$(printf '%s' "$GOAL" | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+# Generate the run-specific DOT file from the template
+mkdir -p "$REPO_ROOT/.kilroy"
+sed "s|__GOAL__|${ESCAPED_GOAL}|g" "$REPO_ROOT/scripts/kilroy-dev/fixtures/dev-loop.dot" > "$REPO_ROOT/.kilroy/current-run.dot"
+
+echo "=== Dev Loop ==="
+echo "Goal: $GOAL"
+echo ""
+
+# Run via docker compose
+cd "$REPO_ROOT"
+docker compose run --rm dev-loop
+
+# Show results
+echo ""
+echo "=== Run Complete ==="
+echo "View details: ./scripts/kilroy-dev/view-latest-run.sh"

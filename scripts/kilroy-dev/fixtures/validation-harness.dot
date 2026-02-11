@@ -1,0 +1,42 @@
+digraph ValidationHarness {
+  graph [
+    goal="Run tests and validate coverage against the development contract",
+    model_stylesheet="
+      * { llm_provider: anthropic; llm_model: claude-sonnet-4-5-20250929; }
+      #check_coverage { llm_model: claude-opus-4-6; }
+    "
+  ]
+
+  start [shape=Mdiamond]
+  exit  [shape=Msquare]
+
+  detect_env [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=10,
+    prompt="You are a build environment detector. Scan the worktree to determine:\n\n1. The programming language and framework (Go, Python, Node, Rust, etc.)\n2. The test runner command (e.g. 'go test -v -json ./...', 'pytest -v', 'npm test', 'vitest run')\n3. Any build steps needed before testing (e.g. 'go mod tidy', 'npm install', 'cargo build')\n4. The locations of test files and source files\n\nWrite your findings to .kilroy/env.json as:\n{\n  \"stack\": \"go\",\n  \"build_command\": \"go mod tidy\",\n  \"test_command\": \"go test -v -json ./...\",\n  \"test_files\": [\"list of test file paths\"],\n  \"source_files\": [\"list of source file paths\"]\n}\n\nUse the most verbose/machine-readable test output format available for the stack.\nDo NOT run the tests — only detect the environment."
+  ]
+
+  run_tests [
+    shape=parallelogram,
+    auto_status=true,
+    timeout="10m",
+    tool_command="bash -c 'set -eo pipefail; if [ -z \"$KILROY_WORKTREE_DIR\" ]; then echo \"ERROR: KILROY_WORKTREE_DIR not set\" >&2; exit 1; fi; cd \"$KILROY_WORKTREE_DIR\"; ENV_FILE=.kilroy/env.json; if [ ! -f \"$ENV_FILE\" ]; then echo \"ERROR: .kilroy/env.json not found\" >&2; exit 1; fi; BUILD_CMD=$(jq -r \".build_command // empty\" \"$ENV_FILE\"); TEST_CMD=$(jq -r \".test_command\" \"$ENV_FILE\"); if [ -n \"$BUILD_CMD\" ] && [ \"$BUILD_CMD\" != \"null\" ]; then echo \"=== Build ===\"; eval \"$BUILD_CMD\"; fi; echo \"=== Tests ===\"; mkdir -p .kilroy; eval \"$TEST_CMD\" 2>&1 | tee .kilroy/test-output.txt; exit ${PIPESTATUS[0]}'"
+  ]
+
+  check_coverage [
+    shape=box,
+    auto_status=true,
+    max_agent_turns=20,
+    prompt="You are a test coverage auditor. Your job is to determine whether the test suite adequately covers the implementation.\n\nRead these files:\n- .kilroy/contract.md (if it exists — the development contract specifying what was built)\n- .kilroy/test-output.txt (raw test output)\n- .kilroy/env.json (environment detection results)\n\nAnalyze:\n1. Did all tests pass? List any failures with details.\n2. Does every function/method in the contract have at least one test?\n3. Does every source file that was modified have a corresponding test file?\n4. Are there any trivial tests that don't actually verify behavior?\n5. Are edge cases from the contract's behavior spec covered?\n\nWrite your findings to .kilroy/coverage-report.md with sections:\n- Test Results Summary (pass/fail counts)\n- Coverage Analysis (which functions are tested, which are not)\n- Gaps (what's missing)\n- Verdict: PASS or FAIL with reasons\n\nThen write status to $KILROY_STAGE_STATUS_PATH:\n{\n  \"status\": \"success\",\n  \"context_updates\": {\n    \"tests_passed\": true or false,\n    \"coverage_adequate\": true or false,\n    \"failing_tests\": [\"list of failing test names\"],\n    \"uncovered_functions\": [\"list of untested functions\"],\n    \"coverage_notes\": \"brief summary\"\n  }\n}\n\nSet status to 'success' if all tests pass AND coverage is adequate.\nSet status to 'fail' with failure_reason if tests fail or coverage is inadequate."
+  ]
+
+  report [
+    shape=parallelogram,
+    auto_status=true,
+    timeout="30s",
+    tool_command="bash -c 'set -eo pipefail; cd \"$KILROY_WORKTREE_DIR\"; REPORT=.kilroy/coverage-report.md; if [ ! -f \"$REPORT\" ]; then echo \"No coverage report found\"; exit 0; fi; echo \"=== Validation Report ===\"; cat \"$REPORT\"; echo; echo \"Validation harness complete.\"'"
+  ]
+
+  start -> detect_env -> run_tests -> check_coverage -> report -> exit
+}

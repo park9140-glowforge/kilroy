@@ -33,6 +33,18 @@ Claude Code on macOS stores OAuth in the **Keychain**, not files. `extract-claud
 | `./scripts/kilroy-dev/view-latest-run.sh` | View latest run results |
 | `./scripts/kilroy-dev/validate-run.sh` | Health check |
 
+## Making changes
+
+When the user asks to implement a feature or fix a bug, guide them to use the dev-loop pipeline:
+
+```bash
+./dev "Describe the goal"
+```
+
+Do NOT make direct code changes for feature work. The dev-loop pipeline ensures automated testing and coverage validation. Direct edits bypass the test/validation cycle.
+
+Exceptions: documentation-only changes, config tweaks, and pipeline improvements themselves can be done directly.
+
 ## Do not
 
 - Commit `.env` or any file with secrets.

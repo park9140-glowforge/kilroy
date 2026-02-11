@@ -8,6 +8,7 @@ Follow these steps to run the software factory on macOS.
 
 - **Docker** (Desktop or Engine + Compose) installed and running.
 - **Claude account** – Pro/Max subscription. Auth is via **session** (not an API key).
+- **Cursor Agent (optional)** – Only needed if you want to run stages with `llm_provider=cursor` in Docker. Use `CURSOR_API_KEY` for headless auth (recommended).
 
 ## 2. Extract Claude credentials
 
@@ -35,6 +36,14 @@ This builds CXDB from GitHub (first time takes a few minutes), mounts your host 
 
 Shows the run ID, per-node status, prompt/response, and final.json.
 
+## 5. Make your first change
+
+```bash
+./dev "Add a hello world script at scripts/hello.sh that prints the current date"
+```
+
+This runs the full dev-loop: planning, implementation, testing, and validation. View the results with `./scripts/kilroy-dev/view-latest-run.sh`.
+
 ## Day-to-day usage
 
 | Command | Purpose |
@@ -44,6 +53,7 @@ Shows the run ID, per-node status, prompt/response, and final.json.
 | `./scripts/kilroy-dev/view-latest-run.sh` | View latest run results |
 | `./scripts/kilroy-dev/validate-run.sh` | Health check (Docker, image, kilroy, claude) |
 | `./scripts/kilroy-dev/find-claude-auth.sh` | Find where Claude auth lives on your machine |
+| `./dev "goal"` | Run dev-loop pipeline |
 
 ## Troubleshooting
 
@@ -61,4 +71,12 @@ If you prefer API key billing instead of your Claude subscription:
 
 1. Get a key from [Anthropic Console](https://console.anthropic.com).
 2. `cp .env.example .env` and set `ANTHROPIC_API_KEY=sk-ant-...`.
+3. Do not commit `.env` (it is in `.gitignore`).
+
+## Optional: Cursor API key (for `llm_provider=cursor`)
+
+If you want to run Cursor Agent stages inside Docker (Kilroy provider `cursor`):
+
+1. Create a Cursor API key (Dashboard -> Integrations -> User API Keys).
+2. `cp .env.example .env` and set `CURSOR_API_KEY=...`.
 3. Do not commit `.env` (it is in `.gitignore`).

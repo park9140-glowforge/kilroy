@@ -12,6 +12,7 @@ When helping users with this repo, follow **`skills/using-software-factory/SKILL
 | Health check | `./scripts/kilroy-dev/validate-run.sh` |
 | Interactive dev shell | `docker compose --profile dev run --rm dev` |
 | Find auth location | `./scripts/kilroy-dev/find-claude-auth.sh` |
+| Run dev-loop | `./dev "your goal"` |
 
 ## Key rules
 

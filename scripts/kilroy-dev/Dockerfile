@@ -23,11 +23,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git curl ca-certificates \
     less procps sudo jq \
     bsdutils util-linux \
+    docker.io \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Cursor CLI (provides `agent`, used by Kilroy's `cursor` CLI provider).
 # See: https://cursor.com/docs/cli/overview
 RUN curl -fsS https://cursor.com/install | bash
+RUN set -eu; \
+    ver="$(ls -1 /root/.local/share/cursor-agent/versions | sort | tail -n1)"; \
+    mkdir -p /usr/local/share/cursor-agent/versions; \
+    cp -a "/root/.local/share/cursor-agent/versions/$ver" "/usr/local/share/cursor-agent/versions/$ver"; \
+    ln -sf "/usr/local/share/cursor-agent/versions/$ver/cursor-agent" /usr/local/bin/agent; \
+    ln -sf "/usr/local/share/cursor-agent/versions/$ver/cursor-agent" /usr/local/bin/cursor-agent; \
+    rm -rf /root/.local/share/cursor-agent /root/.local/bin/agent /root/.local/bin/cursor-agent
 
 # Install Claude Code the same way as the official devcontainer
 ENV NPM_CONFIG_PREFIX=/usr/local
