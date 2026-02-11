@@ -1,1 +1,88 @@
-{"data": []}
+{
+  "data": [
+    {
+      "id": "anthropic/claude-sonnet-4-5-20250929",
+      "canonical_slug": "anthropic/claude-sonnet-4-5-20250929",
+      "name": "Anthropic: Claude Sonnet 4.5",
+      "context_length": 200000,
+      "architecture": {
+        "modality": "text->text",
+        "input_modalities": ["text"],
+        "output_modalities": ["text"],
+        "tokenizer": "Claude",
+        "instruct_type": null
+      },
+      "pricing": {},
+      "top_provider": {
+        "context_length": 200000,
+        "max_completion_tokens": 8192,
+        "is_moderated": true
+      },
+      "supported_parameters": ["max_tokens", "stop", "temperature", "tool_choice", "tools", "top_p"],
+      "default_parameters": {}
+    },
+    {
+      "id": "anthropic/claude-opus-4-6",
+      "canonical_slug": "anthropic/claude-opus-4-6",
+      "name": "Anthropic: Claude Opus 4.6",
+      "context_length": 200000,
+      "architecture": {
+        "modality": "text->text",
+        "input_modalities": ["text"],
+        "output_modalities": ["text"],
+        "tokenizer": "Claude",
+        "instruct_type": null
+      },
+      "pricing": {},
+      "top_provider": {
+        "context_length": 200000,
+        "max_completion_tokens": 16384,
+        "is_moderated": true
+      },
+      "supported_parameters": ["max_tokens", "stop", "temperature", "tool_choice", "tools", "top_p"],
+      "default_parameters": {}
+    },
+    {
+      "id": "anthropic/sonnet",
+      "canonical_slug": "anthropic/sonnet",
+      "name": "Anthropic: Claude Sonnet (alias)",
+      "context_length": 200000,
+      "architecture": {
+        "modality": "text->text",
+        "input_modalities": ["text"],
+        "output_modalities": ["text"],
+        "tokenizer": "Claude",
+        "instruct_type": null
+      },
+      "pricing": {},
+      "top_provider": {
+        "context_length": 200000,
+        "max_completion_tokens": 8192,
+        "is_moderated": true
+      },
+      "supported_parameters": ["max_tokens", "stop", "temperature", "tool_choice", "tools", "top_p"],
+      "default_parameters": {}
+    },
+    {
+      "id": "anthropic/opus",
+      "canonical_slug": "anthropic/opus",
+      "name": "Anthropic: Claude Opus (alias)",
+      "context_length": 200000,
+      "architecture": {
+        "modality": "text->text",
+        "input_modalities": ["text"],
+        "output_modalities": ["text"],
+        "tokenizer": "Claude",
+        "instruct_type": null
+      },
+      "pricing": {},
+      "top_provider": {
+        "context_length": 200000,
+        "max_completion_tokens": 16384,
+        "is_moderated": true
+      },
+      "supported_parameters": ["max_tokens", "stop", "temperature", "tool_choice", "tools", "top_p"],
+      "default_parameters": {}
+    }
+  ]
+}

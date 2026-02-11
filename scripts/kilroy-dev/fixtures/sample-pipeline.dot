@@ -2,7 +2,7 @@ digraph Sample {
   graph [
     goal="Sample: one no-op step to validate Kilroy + Claude",
     model_stylesheet="
-      * { llm_provider: anthropic; llm_model: claude-3-5-sonnet; }
+      * { llm_provider: anthropic; llm_model: claude-sonnet-4-5-20250929; }
     "
   ]
   start [shape=Mdiamond]

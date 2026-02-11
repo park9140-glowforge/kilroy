@@ -5,9 +5,14 @@
 # --- Stage 1: build Kilroy ---
 FROM golang:1.23-bookworm AS kilroy-builder
 ENV GOTOOLCHAIN=auto
-RUN git clone --depth 1 https://github.com/danshapiro/kilroy.git /workspace/kilroy \
-    && cd /workspace/kilroy \
-    && go build -o /kilroy ./cmd/kilroy
+WORKDIR /workspace/kilroy
+
+# Build Kilroy from the pinned source checked into this repo (submodule).
+# This lets us patch Kilroy on a branch without editing the upstream repo.
+COPY third_party/kilroy/go.mod third_party/kilroy/go.sum ./
+RUN go mod download
+COPY third_party/kilroy/ ./
+RUN go build -o /kilroy ./cmd/kilroy
 
 # --- Stage 2: official devcontainer-style base ---
 FROM node:20-bookworm
@@ -19,6 +24,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     less procps sudo jq \
     bsdutils util-linux \
     && rm -rf /var/lib/apt/lists/*
+
+# Install Cursor CLI (provides `agent`, used by Kilroy's `cursor` CLI provider).
+# See: https://cursor.com/docs/cli/overview
+RUN curl -fsS https://cursor.com/install | bash
 
 # Install Claude Code the same way as the official devcontainer
 ENV NPM_CONFIG_PREFIX=/usr/local
@@ -33,6 +42,7 @@ RUN mkdir -p /workspace/project && chown -R node:node /workspace
 WORKDIR /workspace
 
 # Persist theme/prefs via volume at $HOME/.claude-state (our entrypoint)
+# Copy script runs from mounted project at runtime (no rebuild needed for script or credential changes)
 COPY scripts/kilroy-dev/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

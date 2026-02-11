@@ -1,18 +1,16 @@
 # Kilroy dev stack: CXDB + dev container. Run from repo root.
 #
-# One-shot: run the sample pipeline (builds CXDB from GitHub, then runs the graph):
+# Setup (macOS):
+#   ./scripts/kilroy-dev/extract-claude-credentials.sh   # export Keychain auth for Docker
+#
+# Run sample pipeline (builds CXDB first time):
 #   docker compose run --rm sample
-# First run builds the CXDB image from source (can take several minutes). Requires
-# Claude auth: set ANTHROPIC_API_KEY in .env or run "claude auth login" first in
+#
+# Interactive dev shell:
 #   docker compose --profile dev run --rm dev
 #
-# Or start only CXDB, then run the sample from the host:
-#   docker compose up -d
-#   ./scripts/kilroy-dev/run-sample-from-host.sh
-#
-# Interactive dev shell (uses run-compose.yaml so CXDB is reachable as "cxdb"):
-#   docker compose --profile dev run --rm dev
-#   ./scripts/kilroy-dev/run-sample.sh scripts/kilroy-dev/fixtures/sample-pipeline.dot run-compose.yaml
+# View latest run:
+#   ./scripts/kilroy-dev/view-latest-run.sh
 
 services:
   cxdb:
@@ -50,8 +48,15 @@ services:
     volumes:
       - .:/workspace/project:rw
       - kilroy-dev-claude-state:/home/node/.claude-state:rw
+      - kilroy-runs:/home/node/.local/state/kilroy:rw
+      # Host auth staged read-only; entrypoint copies sanitized (auth + basic config) into container home.
+      # On macOS, run ./scripts/kilroy-dev/extract-claude-credentials.sh first to export Keychain tokens
+      # to ~/.claude/.credentials.json (the Keychain is not accessible from inside Docker).
+      - ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}:/tmp/host-claude-input:ro
+      - ${CLAUDE_JSON_PATH:-${HOME}/.claude.json}:/tmp/host-claude-input.json:ro
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
     working_dir: /workspace/project
     stdin_open: true
     tty: true
@@ -68,8 +73,13 @@ services:
     volumes:
       - .:/workspace/project:rw
       - kilroy-dev-claude-state:/home/node/.claude-state:rw
+      - kilroy-runs:/home/node/.local/state/kilroy:rw
+      # Host auth staged read-only; on macOS run extract-claude-credentials.sh first
+      - ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}:/tmp/host-claude-input:ro
+      - ${CLAUDE_JSON_PATH:-${HOME}/.claude.json}:/tmp/host-claude-input.json:ro
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
     working_dir: /workspace/project
     command: ["-c", "/workspace/project/scripts/kilroy-dev/run-sample.sh scripts/kilroy-dev/fixtures/sample-pipeline.dot run-compose.yaml"]
     profiles:
@@ -78,3 +88,4 @@ services:
 volumes:
   cxdb-data:
   kilroy-dev-claude-state:
+  kilroy-runs:

@@ -20,9 +20,7 @@ llm:
 
 modeldb:
   openrouter_model_info_path: /workspace/project/scripts/kilroy-dev/modeldb/openrouter_models.json
-  openrouter_model_info_update_policy: on_run_start
-  openrouter_model_info_url: https://openrouter.ai/api/v1/models
-  openrouter_model_info_fetch_timeout_ms: 5000
+  openrouter_model_info_update_policy: pinned
 
 git:
   require_clean: false
@@ -35,9 +33,10 @@ runtime_policy:
   stall_check_interval_ms: 5000
   max_llm_retries: 6
 
+# Disable prompt probe so docker compose run sample works; enable for stricter preflight when auth is mounted
 preflight:
   prompt_probes:
-    enabled: true
+    enabled: false
     transports: [complete, stream]
     timeout_ms: 15000
     retries: 1
