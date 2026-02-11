@@ -32,10 +32,10 @@ var builtinSpecs = map[string]Spec{
 		},
 		CLI: &CLISpec{
 			DefaultExecutable:  "claude",
-			InvocationTemplate: []string{"-p", "--output-format", "stream-json", "--verbose", "--model", "{{model}}", "{{prompt}}"},
+			InvocationTemplate: []string{"-p", "--dangerously-skip-permissions", "--output-format", "stream-json", "--verbose", "--model", "{{model}}", "{{prompt}}"},
 			PromptMode:         "arg",
 			HelpProbeArgs:      []string{"--help"},
-			CapabilityAll:      []string{"--output-format", "stream-json", "--verbose"},
+			CapabilityAll:      []string{"--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions"},
 		},
 		Failover: []string{"openai", "google"},
 	},
@@ -59,6 +59,18 @@ var builtinSpecs = map[string]Spec{
 			CapabilityAnyOf:    [][]string{{"--yolo", "--approval-mode"}},
 		},
 		Failover: []string{"openai", "anthropic"},
+	},
+	"cursor": {
+		Key: "cursor",
+		CLI: &CLISpec{
+			// Cursor's CLI binary is `agent` (https://cursor.com/docs/cli/overview).
+			// We run in print mode (-p) so stdout is machine-readable and non-interactive.
+			DefaultExecutable:  "agent",
+			InvocationTemplate: []string{"-p", "--force", "--output-format", "stream-json", "--model", "{{model}}", "{{prompt}}"},
+			PromptMode:         "arg",
+			HelpProbeArgs:      []string{"--help"},
+			CapabilityAll:      []string{"--output-format", "stream-json", "--model", "--force"},
+		},
 	},
 	"kimi": {
 		Key:     "kimi",

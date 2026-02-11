@@ -903,7 +903,7 @@ func (r *CodergenRouter) runCLI(ctx context.Context, execCtx *Execution, node *m
 	recordedArgs := args
 	promptMode := "stdin"
 	switch normalizeProviderKey(provider) {
-	case "anthropic", "google":
+	case "anthropic", "google", "cursor":
 		promptMode = "arg"
 		actualArgs = insertPromptArg(args, prompt)
 		recordedArgs = insertPromptArg(args, "<prompt>")
