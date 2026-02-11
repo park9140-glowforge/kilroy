@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package agent_messages;
+
+option go_package = "gf-software-factory/services/api/pkg/agent_messages";
+
+import "google/protobuf/timestamp.proto";
+
+message AgentMessage {
+  string message_id = 1;
+  string from_agent_id = 2;
+  string to_agent_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  string payload = 5;
+  string message_type = 6; // e.g., "TASK_ASSIGNMENT", "STATUS_UPDATE"
+}
+
+message MessageStatus {
+    string message_id = 1;
+    string status = 2; // "SENT", "DELIVERED", "READ", "PROCESSED", "FAILED"
+    string error_details = 3;
+    google.protobuf.Timestamp updated_at = 4;
+}

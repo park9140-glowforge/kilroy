@@ -1,0 +1,80 @@
+# Kilroy dev stack: CXDB + dev container. Run from repo root.
+#
+# One-shot: run the sample pipeline (builds CXDB from GitHub, then runs the graph):
+#   docker compose run --rm sample
+# First run builds the CXDB image from source (can take several minutes). Requires
+# Claude auth: set ANTHROPIC_API_KEY in .env or run "claude auth login" first in
+#   docker compose --profile dev run --rm dev
+#
+# Or start only CXDB, then run the sample from the host:
+#   docker compose up -d
+#   ./scripts/kilroy-dev/run-sample-from-host.sh
+#
+# Interactive dev shell (uses run-compose.yaml so CXDB is reachable as "cxdb"):
+#   docker compose --profile dev run --rm dev
+#   ./scripts/kilroy-dev/run-sample.sh scripts/kilroy-dev/fixtures/sample-pipeline.dot run-compose.yaml
+
+services:
+  cxdb:
+    build:
+      context: https://github.com/strongdm/cxdb.git
+      dockerfile: Dockerfile
+    image: cxdb/cxdb:latest
+    container_name: kilroy-cxdb
+    ports:
+      - "9009:9009"
+      - "9010:9010"
+    environment:
+      CXDB_BIND: "0.0.0.0:9009"
+      CXDB_HTTP_BIND: "0.0.0.0:9010"
+      CXDB_DATA_DIR: /data
+    volumes:
+      - cxdb-data:/data
+    healthcheck:
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9010/v1/contexts?limit=1 >/dev/null || curl -sf http://127.0.0.1:9010/health >/dev/null || exit 1"]
+
+  dev:
+    build:
+      context: .
+      dockerfile: scripts/kilroy-dev/Dockerfile
+    image: kilroy-dev:latest
+    profiles:
+      - dev
+    depends_on:
+      cxdb:
+        condition: service_healthy
+    volumes:
+      - .:/workspace/project:rw
+      - kilroy-dev-claude-state:/home/node/.claude-state:rw
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    working_dir: /workspace/project
+    stdin_open: true
+    tty: true
+    command: ["-i"]
+
+  sample:
+    build:
+      context: .
+      dockerfile: scripts/kilroy-dev/Dockerfile
+    image: kilroy-dev:latest
+    depends_on:
+      cxdb:
+        condition: service_healthy
+    volumes:
+      - .:/workspace/project:rw
+      - kilroy-dev-claude-state:/home/node/.claude-state:rw
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    working_dir: /workspace/project
+    command: ["-c", "/workspace/project/scripts/kilroy-dev/run-sample.sh scripts/kilroy-dev/fixtures/sample-pipeline.dot run-compose.yaml"]
+    profiles:
+      - run
+
+volumes:
+  cxdb-data:
+  kilroy-dev-claude-state:

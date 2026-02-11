@@ -1,0 +1,12 @@
+digraph Minimal {
+  graph [
+    goal="Health check: validate Kilroy runs",
+    model_stylesheet="
+      * { llm_provider: openai; llm_model: gpt-5.2-codex; }
+    "
+  ]
+  start [shape=Mdiamond]
+  exit  [shape=Msquare]
+  noop [shape=box, prompt="No-op for validation"]
+  start -> noop -> exit
+}

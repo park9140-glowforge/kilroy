@@ -1,0 +1,46 @@
+# Kilroy run config for gf-software-factory.
+# Use from repo root. When running inside the dev container, repo.path is /workspace/project.
+# CXDB must be running on the host; container reaches it via host.docker.internal.
+
+version: 1
+
+repo:
+  path: /workspace/project
+
+cxdb:
+  binary_addr: host.docker.internal:9009
+  http_base_url: http://host.docker.internal:9010
+  autostart:
+    enabled: false
+
+llm:
+  cli_profile: real
+  providers:
+    anthropic:
+      backend: cli
+
+modeldb:
+  openrouter_model_info_path: /workspace/project/scripts/kilroy-dev/modeldb/openrouter_models.json
+  openrouter_model_info_update_policy: on_run_start
+  openrouter_model_info_url: https://openrouter.ai/api/v1/models
+  openrouter_model_info_fetch_timeout_ms: 5000
+
+git:
+  require_clean: false
+  run_branch_prefix: attractor/run
+  commit_per_node: true
+
+runtime_policy:
+  stage_timeout_ms: 0
+  stall_timeout_ms: 600000
+  stall_check_interval_ms: 5000
+  max_llm_retries: 6
+
+preflight:
+  prompt_probes:
+    enabled: true
+    transports: [complete, stream]
+    timeout_ms: 15000
+    retries: 1
+    base_delay_ms: 500
+    max_delay_ms: 5000

@@ -1,0 +1,36 @@
+---
+description: How to onboard and use the Software Factory (Kilroy dev container, Claude session auth, validate-run, verify-and-run). Follow skills/using-software-factory/SKILL.md for full detail.
+alwaysApply: true
+---
+
+# Using the Software Factory
+
+When helping with this repo, follow **`skills/using-software-factory/SKILL.md`** for up-to-date onboarding, commands, and troubleshooting.
+
+## "Walk me through setup"
+
+When the user asks to be walked through setup, follow **`docs/SETUP-WALKTHROUGH.md`**. **Before each step**, run that step’s "Validate (automation)" check when you can (e.g. `docker info` for Step 1, `validate-run.sh` for Step 5); if the step is already done, say so and go to the next step. Otherwise send **only the current step** (one action + what to reply), **wait for the user to respond** (e.g. "done", "ready", "next"), then send the next step. Do not paste all steps in one message.
+
+## Onboarding order (reference only; for walkthrough use SETUP-WALKTHROUGH one step at a time)
+
+1. **Claude auth (session):** User runs `./scripts/kilroy-dev/verify-and-run.sh`, then runs **`claude auth login`** once inside the container (browser opens; sign in with Claude account). Session is stored in the Docker volume. Do **not** direct users to put an API key in `.env` for normal use (that enables API billing).
+2. **Validate:** `./scripts/kilroy-dev/validate-run.sh` → expect “All checks passed”.
+3. **Start session:** `./scripts/kilroy-dev/verify-and-run.sh` → interactive Claude in the project.
+
+Direct users to `docs/GETTING-STARTED.md` for the full walkthrough.
+
+## Commands (from repo root)
+
+- Health check: `./scripts/kilroy-dev/validate-run.sh`
+- Interactive Claude + Kilroy: `./scripts/kilroy-dev/verify-and-run.sh`
+
+Inside the container, working directory is `/workspace/project`; use `kilroy` and `claude` as in the Kilroy docs. For `run.yaml`, set `repo.path: /workspace/project`.
+
+## Do not
+
+- Commit `.env` or any file containing API keys or secrets (`.env` is gitignored).
+- Direct users to set `ANTHROPIC_API_KEY` in `.env` unless they explicitly want API key (pay-as-you-go) auth; recommend session auth (`claude auth login`) for their Claude account.
+
+## Platform
+
+On Apple Silicon (arm64), scripts build and run the image with `--platform linux/arm64`. If the user sees “cannot execute binary file”, ensure the arm64 image is built (run `validate-run.sh` once or build with `docker build --platform linux/arm64 -f scripts/kilroy-dev/Dockerfile -t kilroy-dev:latest .`).

@@ -1,0 +1,12 @@
+digraph Sample {
+  graph [
+    goal="Sample: one no-op step to validate Kilroy + Claude",
+    model_stylesheet="
+      * { llm_provider: anthropic; llm_model: claude-3-5-sonnet; }
+    "
+  ]
+  start [shape=Mdiamond]
+  exit  [shape=Msquare]
+  noop [shape=box, prompt="Reply with exactly: Kilroy sample run OK"]
+  start -> noop -> exit
+}

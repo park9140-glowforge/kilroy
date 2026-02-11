@@ -1,0 +1,4 @@
+# Local env and secrets (do not commit)
+.env
+.env.local
+*.env.local
