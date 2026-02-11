@@ -46,11 +46,19 @@ echo "=== Running validation harness ==="
 echo "Worktree: $WORKTREE"
 echo "Config: $CHILD_CONFIG"
 
+# Heartbeat: print a dot every 60s to prevent the parent stall watchdog from killing us.
+# The child kilroy run can take 10+ minutes with multiple LLM calls.
+(while true; do sleep 60; echo "[validation-heartbeat] still running..."; done) &
+HEARTBEAT_PID=$!
+trap "kill $HEARTBEAT_PID 2>/dev/null" EXIT
+
 # Run the child pipeline; capture exit code
 set +e
 kilroy attractor run --graph "$HARNESS" --config "$CHILD_CONFIG" 2>&1
 CHILD_EXIT=$?
 set -e
+
+kill $HEARTBEAT_PID 2>/dev/null || true
 
 # Find the child's final.json (most recent run)
 RUNS_DIR="$HOME/.local/state/kilroy/attractor/runs"
