@@ -503,13 +503,26 @@ check_X -> impl_X [condition="outcome=fail && context.failure_class!=transient_i
 
 When you need multiple models to independently tackle the same task and then consolidate:
 
-```
-// Fan-out: one node fans to 3 parallel workers
-consolidate_input -> plan_a
-consolidate_input -> plan_b
-consolidate_input -> plan_c
+Default:
+- Use fan-out/fan-in for *thinking* stages (Definition of Done proposals, planning variants, review variants).
+- Avoid fanning out *implementation* in the same codebase; keep one code-writing node active at a time.
+- If implementation fan-out is explicitly requested, do it only with strict isolation (disjoint write scopes + shared files read-only) and a dedicated post-fan-in integration/merge node.
+- Fan-out branches should use 2–3 models from **different providers** to maximize diversity of perspective. Same-model fan-out provides only session-level variance; cross-provider fan-out yields genuinely independent reasoning. When the user specifies models for one fan-out stage (e.g., review), reuse those same provider/model assignments for other fan-out stages (DoD, planning) unless the user overrides.
 
-// Fan-in: all 3 converge on a synthesis node
+**Consensus pattern: direct fan-in (NOT component/tripleoctagon)**
+
+For consensus workflows where you need to synthesize ALL branch outputs, use **direct multi-edge fan-out and fan-in** — multiple outgoing edges from a source node, and multiple incoming edges to a synthesis node. The engine runs all branches concurrently and waits for all to complete before executing the synthesis node.
+
+**Do NOT use `component` + `tripleoctagon` for consensus.** `tripleoctagon` (parallel.fan_in) selects ONE winner and discards all other branches. This means the synthesis node only sees one branch's output, defeating the purpose of multi-expert consensus.
+
+```
+// Correct: direct fan-out/fan-in for consensus
+// Source node fans to N parallel workers via multiple edges
+source_node -> plan_a
+source_node -> plan_b
+source_node -> plan_c
+
+// All workers fan directly into synthesis node (NO tripleoctagon)
 plan_a -> synthesize
 plan_b -> synthesize
 plan_c -> synthesize
@@ -520,10 +533,26 @@ synthesize [
 ]
 ```
 
+**Wrong: component + tripleoctagon (picks one, discards rest)**
+```
+// WRONG for consensus — tripleoctagon picks ONE winner
+fanout [shape=component]
+fanout -> plan_a
+fanout -> plan_b
+fanout -> plan_c
+plan_a -> fanin
+plan_b -> fanin
+plan_c -> fanin
+fanin [shape=tripleoctagon]  // PICKS ONE, DISCARDS OTHERS
+fanin -> synthesize           // synthesize only sees ONE branch's files!
+```
+
+Use `component` + `tripleoctagon` ONLY when you want competing implementations where picking the single best result is the goal (e.g., racing two approaches to see which compiles first). For consensus/synthesis of all outputs, always use direct fan-in.
+
 Each parallel worker writes its output to a uniquely-named `.ai/` file. The synthesis node reads all of them. This pattern is used for:
-- Definition of Done proposals (3 models propose, 1 consolidates)
-- Implementation planning (3 plans, 1 debate/consolidate)
-- Code review (3 reviewers, 1 consensus)
+- Definition of Done proposals (N models propose, 1 consolidates)
+- Implementation planning (N plans, 1 debate/consolidate)
+- Code review (N reviewers, 1 consensus)
 
 #### Parallel write-scope discipline (Guideline + Requirement)
 
@@ -779,8 +808,8 @@ Common repairs (use validator output; do not guess blindly):
 | `box` | codergen | LLM task (default for all nodes). |
 | `diamond` | conditional | Pass-through routing point. Routes based on edge conditions against current context. |
 | `hexagon` | wait.human | Human approval gate (only for interactive runners). |
-| `component` | parallel | Fan-out: executes outgoing branches concurrently. |
-| `tripleoctagon` | parallel.fan_in | Fan-in: waits for branches, selects best result. |
+| `component` | parallel | Fan-out: executes outgoing branches in **isolated git branches**. Use ONLY when branches need worktree isolation (e.g., competing implementations writing overlapping files). Do NOT use for consensus patterns — use direct multi-edge fan-out instead. |
+| `tripleoctagon` | parallel.fan_in | Fan-in: waits for branches, **selects ONE winner** (pick-one). All other branches are discarded. Do NOT use for consensus/synthesis patterns where you need to integrate ALL branch outputs — use direct fan-in to a `box` synthesis node instead. |
 | `parallelogram` | tool | Shell command execution (uses `tool_command` attribute). |
 
 ### Node attributes
@@ -862,6 +891,12 @@ Custom outcome values work: `outcome=port`, `outcome=skip`, `outcome=needs_fix`.
 26. **Artifact pollution in feature diffs.** Do NOT allow build/cache/temp/backup artifacts in changed-file diffs unless explicitly required by the spec.
 27. **Overlapping fan-out write scopes.** Do NOT let parallel branches modify shared/core files; reserve shared edits for a dedicated post-fan-in integration node.
 28. **`reasoning_effort` on Cerebras GLM 4.7.** Do NOT set `reasoning_effort` on GLM 4.7 nodes expecting it to control reasoning depth — that parameter only works on Cerebras `gpt-oss-120b`. GLM 4.7 reasoning is always on. The engine automatically sets `clear_thinking: false` for Cerebras agent-loop nodes to preserve reasoning context across turns.
+29. **Parallel code-writing in a shared worktree (default disallowed).** Do NOT run multiple programming/implementation nodes in parallel that touch the same codebase state. If implementation fan-out is required, enforce strict isolation (disjoint write scopes, shared files read-only) and converge via an explicit integration/merge node.
+30. **Using `component` + `tripleoctagon` for consensus/synthesis.** `tripleoctagon` (parallel.fan_in) selects ONE winner and discards all other branches. Do NOT use it when you need to integrate ALL branch outputs (DoD proposals, review verdicts, planning variants). Use direct fan-in instead: multiple edges from the source node to N workers, then N edges from workers directly to the synthesis `box` node. The engine runs all branches concurrently and waits for all incoming edges before executing the synthesis node.
+31. **Generating DOTs from scratch when a validated template exists.** For production-quality runs, start from `skills/english-to-dotfile/reference_template.dot` and make minimal, validated edits. New topologies are allowed, but they are higher-risk and must be validated early/cheap to avoid expensive runaway loops.
+32. **Ad-hoc turn budgets.** Do not add `max_agent_turns` by default. The reference template omits turn limits intentionally. Add them only with clear production evidence that a node runs away or finishes well under budget.
+33. **Putting prompts on diamond (conditional) nodes.** Diamond nodes are pure pass-through routers handled by `ConditionalHandler` — they forward the previous node's outcome to edge conditions and never execute prompts. A `prompt` attribute on a diamond node is dead code. If the node needs to run an LLM prompt and write its own outcome, use `shape=box`. The Kilroy validator warns on this (`prompt_on_conditional_node`).
+34. **Defaulting to visit-count loop breakers.** Do not add visit-count controls (for example `max_node_visits`) as the default loop guardrail profile.
 
 ## Notes on Reference Dotfile Conventions
 
